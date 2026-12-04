@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reach Renaissance</title>
+<meta name="description" content="Halo: Reach multiplayer, Firefight and Campaign with the Xbox 360 menus, playable online from your own Steam copy. Free fan project.">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23090b0d'/%3E%3Cg fill='none' stroke='%237cc4ff' stroke-width='4' stroke-linecap='round'%3E%3Cpath d='M32 10 54 32 32 54 10 32Z'/%3E%3Cpath d='M32 24 40 32 32 40 24 32Z' stroke='%23fff'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+/* Layout idea: Reach's Main Menu. A silver title and a list on the left, turned like Reach's camera (right side
+   further away); the highlighted row's description under the list; the chosen row's page on the right, where the
+   party's box and cards sit in the game; controller-style hints along the bottom. One dark world, no light theme. */
+:root {
+	color-scheme: dark;
+	--text: #e8ecef;
+	--text-dim: #b9c2c8;
+	--bar: rgba(255, 255, 255, 0.16);
+	--bar-edge: #f2f4f5;
+	--panel: rgba(12, 14, 16, 0.78);
+	--panel-row: rgba(40, 44, 48, 0.85);
+	--box: #8a4b2b;            /* the highlighted player's box in the owner's 360 captures */
+	--box-hi: #a45c36;
+	--sky-top: #14181c;
+	--sky-low: #5d5a55;
+	--font: "Reach TV Nord", "Bahnschrift SemiCondensed", "Bahnschrift", "DIN Alternate", "Roboto Condensed", "Arial Narrow", "Segoe UI", sans-serif;
+	--font-body: "Bahnschrift", "DIN Alternate", "Segoe UI", system-ui, sans-serif;
+	/* Reach's menu motion (reach-frame.js MOTION, measured on the 360 captures) */
+	--rf-dur-swing: 260ms; --rf-dur-row: 80ms; --rf-dur-fade: 70ms; --rf-stagger: 50ms;
+	--rf-ease-in: cubic-bezier(0.5, 0, 0.3, 1); --rf-ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+	--rf-row-alpha: 0.83;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--sky-top); color: var(--text); font: 17px/1.5 var(--font-body); overflow-x: hidden; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--bar-edge); outline-offset: 3px; }
+
+/* The backdrop: a dusk sky, a pale ring and two ridges, drawn here (no game art), with Reach's dark corners. */
+.sky { position: fixed; inset: 0; z-index: 0; overflow: hidden;
+	background: linear-gradient(180deg, var(--sky-top) 0%, #2b3138 34%, var(--sky-low) 62%, #8b8172 74%, #3a3632 100%); }
+.sky::before { content: ""; position: absolute; left: 50%; top: -92vh; width: 190vh; height: 190vh; border-radius: 50%;
+	transform: translateX(-62%) rotate(-24deg) scaleX(0.5);
+	box-shadow: 0 0 0 1.5px rgba(222, 232, 240, 0.2), 0 0 70px 16px rgba(190, 210, 228, 0.1), inset 0 0 80px 12px rgba(190, 210, 228, 0.07); }
+.sky svg { position: absolute; left: 0; bottom: 0; width: 100%; height: 46vh; }
+.sky::after { content: ""; position: absolute; inset: 0;
+	background: radial-gradient(120% 95% at 45% 45%, transparent 42%, rgba(0, 0, 0, 0.62) 100%); }
+
+.page { position: relative; z-index: 1; min-height: 100%; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+	gap: clamp(24px, 4vw, 72px); align-items: start; max-width: 1360px; margin: 0 auto;
+	padding: clamp(28px, 9vh, 96px) clamp(16px, 5vw, 72px) 96px; }
+
+/* Left: title, list, description */
+.menu { font-family: var(--font); }
+.title { display: flex; align-items: center; gap: 16px; margin: 0 0 8px; }
+.title svg { width: 44px; height: 44px; flex: none; }
+.silver { margin: 0; font: 700 clamp(34px, 4.6vw, 58px)/1 var(--font); letter-spacing: 0.01em; text-transform: uppercase; text-wrap: balance;
+	color: transparent; background: linear-gradient(180deg, #d9dde0 0%, #b9bec3 42%, #8c9298 58%, #a6abb0 100%);
+	-webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 1.5px 0 rgba(0, 0, 0, 0.55)); }
+.tagline { margin: 0 0 22px 60px; color: var(--text-dim); max-width: 34em; font-family: var(--font-body); }
+.list { list-style: none; margin: 0 0 0 52px; padding: 0; }
+.list a { position: relative; display: block; padding: 5px 14px 3px 10px; font-size: clamp(21px, 2.1vw, 26px); font-weight: 600; letter-spacing: 0.03em;
+	text-transform: uppercase; text-decoration: none; color: var(--text-dim); border-left: 3px solid transparent; }
+.list a::after { content: ""; position: absolute; inset: 0 0 0 -3px; border-left: 3px solid var(--bar-edge);
+	background: linear-gradient(90deg, var(--bar), transparent 88%); opacity: 0; transition: opacity var(--rf-dur-fade) linear; pointer-events: none; }
+.list a.hot { color: #fff; }               /* Reach: the text turns white in one frame, the bar comes up over four */
+.list a.hot::after { opacity: 1; }
+.list a.on::before { content: ""; position: absolute; right: 12px; top: 50%; width: 7px; height: 7px; margin-top: -4px;
+	border-top: 2px solid currentColor; border-right: 2px solid currentColor; transform: rotate(45deg); opacity: 0.8; }
+.desc { margin: 22px 0 0 62px; min-height: 3em; max-width: 30em; font: 600 18px/1.4 var(--font); color: var(--text); }
+
+/* Right: the latest release as the party's box, then the chosen page as the card */
+.side { display: grid; gap: 14px; min-width: 0; }
+.party { font-family: var(--font); max-width: 460px; }
+.party h2 { margin: 0; padding: 5px 10px 3px; font-size: 16px; letter-spacing: 0.04em; text-transform: uppercase; background: rgba(6, 7, 8, 0.86); width: 82%; }
+.party .where { display: flex; justify-content: space-between; gap: 12px; margin-left: 12%; padding: 5px 10px 3px; background: var(--panel-row); color: var(--text-dim); font-size: 16px; }
+/* The Download button is Reach's highlighted player box: the player's colour, a white bar on its left, a point on its right. */
+.get { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 14px; margin: 3px -22px 0 calc(12% - 8px);
+	padding: 12px 46px 10px 18px; min-height: 68px; text-decoration: none; color: #fff; background: linear-gradient(180deg, var(--box-hi), var(--box));
+	border-left: 4px solid var(--bar-edge); clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 50%, calc(100% - 26px) 100%, 0 100%);
+	filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5)); transition: transform var(--rf-dur-row) var(--rf-ease-out), filter var(--rf-dur-row) linear; }
+.get:hover, .get:focus-visible { transform: translateX(6px) scale(1.02); filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.6)) brightness(1.1); }
+.get b { display: block; font-size: 26px; line-height: 1.05; letter-spacing: 0.03em; text-transform: uppercase; }
+.get small { display: block; font-size: 15px; opacity: 0.86; font-variant-numeric: tabular-nums; }
+.get .glyph { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; font-weight: 700; font-size: 17px;
+	background: radial-gradient(circle at 40% 35%, #6cc35a, #2f8a26 70%); box-shadow: inset 0 0 0 1.6px rgba(255, 255, 255, 0.7), 0 0 0 1px rgba(0, 0, 0, 0.35); }
+.party .row { margin-left: 12%; padding: 5px 10px 3px; background: rgba(52, 62, 38, var(--rf-row-alpha)); font-size: 15px; color: var(--text-dim); margin-top: 3px; }
+
+.card { background: var(--panel); border-top: 26px solid rgba(6, 7, 8, 0.86); padding: 4px clamp(16px, 2.2vw, 28px) 22px; min-width: 0; }
+.card section { padding-top: 14px; }
+.card h2 { margin: 0 0 8px; font: 700 26px/1.1 var(--font); letter-spacing: 0.03em; text-transform: uppercase; text-wrap: balance; }
+.card h3 { margin: 18px 0 4px; font: 600 18px/1.2 var(--font); letter-spacing: 0.03em; text-transform: uppercase; color: #fff; }
+.card p, .card li { max-width: 62ch; color: var(--text); }
+.card p { margin: 0 0 10px; }
+.card ol, .card ul { margin: 0 0 10px; padding-left: 1.3em; }
+.card li { margin: 0 0 6px; }
+.card .dim { color: var(--text-dim); font-size: 15px; }
+.card code { font: 14px/1.3 Consolas, "Cascadia Mono", monospace; background: rgba(255, 255, 255, 0.08); padding: 1px 5px; border-radius: 2px; overflow-wrap: anywhere; }
+.card dt { margin-top: 14px; font: 600 18px/1.25 var(--font); color: #fff; }
+.card dd { margin: 3px 0 0; max-width: 62ch; }
+.notes { margin: 0; padding: 10px 12px; background: rgba(40, 44, 48, 0.6); border-left: 3px solid rgba(255, 255, 255, 0.3); max-height: 16em; overflow: auto; white-space: pre-wrap; font: 15px/1.45 var(--font-body); color: var(--text-dim); }
+.textlink { display: inline-block; margin-top: 4px; font: 600 17px var(--font); letter-spacing: 0.03em; text-transform: uppercase; }
+
+/* Hints */
+.hints { position: fixed; z-index: 2; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: center;
+	padding: 10px clamp(16px, 5vw, 72px) 12px; font: 600 17px var(--font); color: var(--text);
+	background: linear-gradient(0deg, rgba(0, 0, 0, 0.72), transparent); }
+.hints span { display: inline-flex; align-items: center; gap: 7px; }
+.hints kbd { font: 700 11px var(--font-body); padding: 2px 5px 1px; border-radius: 3px; background: rgba(255, 255, 255, 0.1);
+	box-shadow: inset 0 0 0 1.2px rgba(255, 255, 255, 0.6), 0 1.6px 0 rgba(0, 0, 0, 0.45); }
+.hints .fine { margin-left: auto; font: 13px var(--font-body); color: var(--text-dim); }
+
+/* With scripts, one page at a time, as a menu. Without them every page is shown in order. */
+.js .card section { display: none; }
+.js .card section.on { display: block; animation: rise calc(var(--rf-dur-fade) * 2.4) var(--rf-ease-out); }
+@keyframes rise { from { opacity: 0.2; transform: translateY(7px); } }
+@keyframes open { from { opacity: 0.25; transform: translateY(8px); } }
+.title, .tagline, .list li { animation: open 170ms var(--rf-ease-out) backwards; }
+.list li:nth-child(1) { animation-delay: calc(var(--rf-stagger) * 2); } .list li:nth-child(2) { animation-delay: calc(var(--rf-stagger) * 3); }
+.list li:nth-child(3) { animation-delay: calc(var(--rf-stagger) * 4); } .list li:nth-child(4) { animation-delay: calc(var(--rf-stagger) * 5); }
+.list li:nth-child(5) { animation-delay: calc(var(--rf-stagger) * 6); } .list li:nth-child(6) { animation-delay: calc(var(--rf-stagger) * 7); }
+.list li:nth-child(7) { animation-delay: calc(var(--rf-stagger) * 8); } .list li:nth-child(8) { animation-delay: calc(var(--rf-stagger) * 9); }
+
+/* Reach's camera on wide screens: the list's right side further away, the card turned the other way (gentler, so
+   its text stays sharp). */
+@media (min-width: 1000px) {
+	.menu { position: sticky; top: clamp(28px, 9vh, 96px); transform: perspective(1090px) rotateY(8deg); transform-origin: 0 50%; }
+	.side { transform: perspective(1400px) rotateY(-3deg); transform-origin: 100% 30%; }
+}
+@media (max-width: 999px) {
+	.page { grid-template-columns: minmax(0, 1fr); }
+	.title svg { width: 34px; height: 34px; }
+	.tagline, .desc { margin-left: 0; }
+	.list { margin-left: 0; }
+	.desc { min-height: 0; }
+	.get { margin-right: 0; }
+	.party { max-width: none; }
+	.party h2 { width: auto; }
+	.party .where, .party .row { margin-left: 0; }
+	.get { margin-left: 0; }
+	.hints .keys { display: none; }
+	.hints .fine { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+	*, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="sky" aria-hidden="true">
+	<svg viewBox="0 0 1600 460" preserveAspectRatio="none">
+		<path fill="#4a4a48" opacity="0.75" d="M0 250 120 205 210 232 330 150 420 196 520 168 640 226 760 140 860 210 980 176 1090 232 1210 160 1330 214 1450 182 1600 236V460H0Z"/>
+		<path fill="#26282a" d="M0 330 90 300 180 322 300 262 380 300 500 282 600 330 720 290 830 338 960 300 1080 346 1200 296 1320 340 1440 310 1600 352V460H0Z"/>
+		<path fill="#121416" d="M0 404 140 380 260 398 400 366 540 400 700 378 860 410 1020 384 1180 412 1340 388 1600 420V460H0Z"/>
+	</svg>
+</div>
+
+<div class="page">
+	<nav class="menu" aria-label="Main menu">
+		<div class="title">
+			<svg viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-width="3.2">
+				<path stroke="#7cc4ff" d="M32 6 58 32 32 58 6 32Z"/><path stroke="#4b7fb0" d="M19 19 45 45M45 19 19 45"/><path stroke="#fff" d="M32 22 42 32 32 42 22 32Z"/></g></svg>
+			<h1 class="silver">Reach Renaissance</h1>
+		</div>
+		<p class="tagline">Halo: Reach multiplayer, Firefight and Campaign with the Xbox 360 menus, playable online. Free, and it runs from your own Steam copy of the game.</p>
+		<ul class="list" id="list">
+			<li><a href="#get" data-desc="Get the latest version for Windows. It updates itself after that.">Download</a></li>
+			<li><a href="#install" data-desc="From the download to the Main Menu, step by step.">How to install</a></li>
+			<li><a href="#requirements" data-desc="Windows, and Halo: The Master Chief Collection on Steam with Reach installed.">What you need</a></li>
+			<li><a href="#news" data-desc="What changed in the latest version.">What's new</a></li>
+			<li><a href="#faq" data-desc="It won't start, antivirus warnings, bug reports and other questions.">Questions</a></li>
+			<li><a href="#studio" data-desc="Build your own maps and missions with Terrain Studio.">Terrain Studio</a></li>
+			<li><a href="#linux" data-desc="Linux and Steam Deck through Proton. Experimental.">Linux and Steam Deck</a></li>
+			<li id="discord-row" hidden><a href="#" id="discord-link" rel="noopener" data-desc="Find people to play with, and tell us what broke.">Discord</a></li>
+			<li><a href="#legal" data-desc="Who makes this, what it is not, and your privacy.">Legal and privacy</a></li>
+		</ul>
+		<p class="desc" id="desc" aria-live="polite">Get the latest version for Windows. It updates itself after that.</p>
+	</nav>
+
+	<main class="side">
+		<div class="party">
+			<h2>Latest release</h2>
+			<div class="where"><span id="rel-name">Reach Renaissance 0.1.56</span><span id="rel-date">3 Dec 2026</span></div>
+			<a class="get" id="get-btn" href="https://github.com/NETF1ix/reach-renaissance-releases/releases/download/v0.1.56/ReachRenaissance-v0.1.56.zip">
+				<span><b>Download</b><small id="get-meta">Version 0.1.56 for Windows, 1.01 GB</small></span>
+				<span class="glyph" aria-hidden="true">A</span>
+			</a>
+			<div class="row">Free. Needs Halo: MCC on Steam with Reach installed.</div>
+		</div>
+
+		<div class="card" id="card">
+			<section id="get" class="on">
+				<h2>Download</h2>
+				<p>Press <strong>Download</strong> above. Your browser saves <code id="get-file">ReachRenaissance-v0.1.56.zip</code>, the whole game client in one file.</p>
+				<p>You only do this once. When a new version comes out, the game offers <strong>Update and restart</strong> when it starts, and only installs releases signed with the project's key.</p>
+				<p class="dim">Everyone in a game has to be on the same version, so take the update when it's offered.</p>
+				<a class="textlink" href="#install">How to install</a>
+			</section>
+
+			<section id="install">
+				<h2>How to install</h2>
+				<ol id="steps-zip">
+					<li>Download the zip with the button above.</li>
+					<li>Unzip the whole folder anywhere you like, but not inside the MCC folder.</li>
+					<li>Open the folder and double-click <code>Reach Renaissance.exe</code>. Keep it in that folder. For a desktop icon, right-click it and choose <strong>Send to &gt; Desktop (create shortcut)</strong>.</li>
+					<li>Pick a name and you're on the Main Menu.</li>
+				</ol>
+				<ol id="steps-setup" hidden>
+					<li>Download the installer with the button above and double-click it.</li>
+					<li>It finds your Steam copy of Reach, downloads the game client and puts <strong>Reach Renaissance</strong> and <strong>Reach Renaissance Studio</strong> in your Start menu and on your desktop.</li>
+					<li>Pick a name and you're on the Main Menu.</li>
+				</ol>
+				<h3>If Windows says "Windows protected your PC"</h3>
+				<p>The program isn't signed with a paid certificate yet, so Windows SmartScreen warns the first time. Choose <strong>More info</strong>, then <strong>Run anyway</strong>.</p>
+				<h3>If Windows Firewall asks</h3>
+				<p>Allow it, so other players can reach games you host. You can also do this later from Settings &gt; Network &gt; Allow Reach Renaissance.</p>
+				<h3>MCC stays as it is</h3>
+				<p>MCC doesn't need to be open, and nothing in your MCC install changes, anti-cheat settings included.</p>
+			</section>
+
+			<section id="requirements">
+				<h2>What you need</h2>
+				<ul>
+					<li><strong>Windows 10 or 11</strong>, 64-bit. Linux and the Steam Deck work through Proton and are still experimental.</li>
+					<li><strong>Halo: The Master Chief Collection on Steam</strong>, with Halo: Reach installed and up to date. No game files are included in the download: you need your own copy.</li>
+					<li>The Microsoft Store and Game Pass version of MCC isn't supported.</li>
+					<li>About 3 GB of free disk space.</li>
+					<li>Everyone you play with on the same Reach Renaissance version.</li>
+				</ul>
+			</section>
+
+			<section id="news">
+				<h2>What's new</h2>
+				<p class="dim" id="news-head">Release notes for version 0.1.56.</p>
+				<pre class="notes" id="news-body" tabindex="0">The notes for the latest version load here. The game's own What's New screen shows the same list after you update.</pre>
+			</section>
+
+			<section id="faq">
+				<h2>Questions</h2>
+				<dl>
+					<dt>Is it free?</dt>
+					<dd>Yes. It's a fan project and it will stay free. You do need to own Halo: MCC with Reach on Steam.</dd>
+					<dt>It stopped starting after an MCC update.</dt>
+					<dd>Each release supports one version of Reach's game file. When MCC updates, Reach Renaissance waits for a new release that supports it. Check back here or on Discord.</dd>
+					<dt>My antivirus removed a file.</dt>
+					<dd>The programs aren't signed yet and some antivirus tools guess wrong about unsigned programs. Restore the file from quarantine, or download again and unzip over the same folder. Your name, armor and settings are kept.</dd>
+					<dt>Does it change MCC?</dt>
+					<dd>No. Nothing in your MCC install changes, anti-cheat settings included, and MCC doesn't need to be open. Reach Renaissance runs Reach inside its own program and plays on its own servers, not MCC's matchmaking.</dd>
+					<dt>How do I play with friends?</dt>
+					<dd>Matchmaking's server list shows public games and games on your home network, with no router setup. To host, start a Custom Game and other players can join from the list.</dd>
+					<dt>Can other players see my IP address?</dt>
+					<dd>The public server list doesn't show anyone's address. Like most PC games with player hosting, people in a game with you can learn your internet address.</dd>
+					<dt>How do I report a bug?</dt>
+					<dd>Use the bug report option in the game's menus. If the game won't start at all, zip the newest folder in <code>%LOCALAPPDATA%\ReachRenaissance\runs</code> and send it on Discord.</dd>
+				</dl>
+			</section>
+
+			<section id="studio">
+				<h2>Terrain Studio</h2>
+				<p>Terrain Studio is the level editor that comes with Reach Renaissance. Sculpt terrain, place objects and enemies, then play your map in Custom Games, Firefight or as a mission, and share it with other players.</p>
+				<p>It's in the same download as the game. To export a map you also need the free <strong>Halo: Reach Mod Tools</strong> from Steam (in your Steam library under Tools).</p>
+			</section>
+
+			<section id="linux">
+				<h2>Linux and Steam Deck</h2>
+				<p>Reach Renaissance runs through Proton, Steam's Windows compatibility layer. This is still experimental, so please tell us what happens. On a Steam Deck, do the setup in Desktop Mode.</p>
+				<ol>
+					<li>Install MCC with Halo: Reach in Steam.</li>
+					<li>Download the zip above and extract it into a folder in your home folder, such as <code>~/Games</code>.</li>
+					<li>In Steam choose <strong>Games &gt; Add a Non-Steam Game to My Library</strong>, then pick <code>Reach Renaissance.exe</code>.</li>
+					<li>In its Properties &gt; Compatibility, force <strong>Proton Experimental</strong>, then press Play. The first start installs Microsoft Edge WebView2, which the menus need.</li>
+				</ol>
+				<p class="dim">The <code>README.txt</code> in the folder has the details, including what to try if Play does nothing.</p>
+			</section>
+
+			<section id="legal">
+				<h2>Legal and privacy</h2>
+				<p>Reach Renaissance is a free fan project. It is not affiliated with or endorsed by Microsoft, Halo Studios, 343 Industries or Bungie. No game files are included: you need your own copy of Halo: The Master Chief Collection.</p>
+				<p>Halo &copy; Microsoft Corporation. Reach Renaissance was created under Microsoft's "Game Content Usage Rules" using assets from Halo: Reach, and it is not endorsed by or affiliated with Microsoft.</p>
+				<h3>This website</h3>
+				<p>No cookies, no analytics and no trackers. To show the latest version, your browser asks GitHub, which hosts the download, and GitHub sees that request like any website you visit.</p>
+				<h3>The game</h3>
+				<p>The public server list doesn't show anyone's IP address. People in a game with you can learn your internet address, as in most PC games with player hosting. Logs stay on your PC unless you send a bug report, and internet addresses in them are masked.</p>
+			</section>
+		</div>
+	</main>
+</div>
+
+<footer class="hints">
+	<span class="keys"><kbd>Enter</kbd> Select</span>
+	<span class="keys"><kbd>Esc</kbd> Back</span>
+	<span class="keys"><kbd>&uarr;</kbd><kbd>&darr;</kbd> Move</span>
+	<span class="fine">A free fan project, not affiliated with Microsoft.</span>
+</footer>
+
+<script>
+"use strict";
+// What to change when things move: the public repository that holds the releases, the Discord invite (empty hides
+// the row), and the last release known when this page was written (shown until GitHub answers, or if it doesn't).
+const RELEASES_REPO = "NETF1ix/reach-renaissance-releases";
+const DISCORD_INVITE = "";
+const KNOWN = { version: "0.1.56", date: "2026-12-03T02:46:25Z", size: 1085673828,
+	file: "ReachRenaissance-v0.1.56.zip",
+	url: "https://github.com/NETF1ix/reach-renaissance-releases/releases/download/v0.1.56/ReachRenaissance-v0.1.56.zip" };
+// The asset the button gives, best first: the one-click installer once it ships, else the player zip.
+const WANTED = [/^ReachRenaissanceSetup\.exe$/i, /^ReachRenaissance-v[\d.]+\.zip$/i];
+
+document.documentElement.classList.add("js");
+const $ = (id) => document.getElementById(id);
+const links = [...document.querySelectorAll("#list a[href^='#']")].filter(a => a.getAttribute("href").length > 1);
+const pages = [...document.querySelectorAll("#card section")];
+
+function size(bytes) {
+	const mb = bytes / 1048576;
+	return mb >= 1000 ? `${(mb / 1024).toFixed(2)} GB` : `${Math.max(1, Math.round(mb))} MB`;
+}
+function day(iso) {
+	const d = new Date(iso);
+	return Number.isNaN(+d) ? "" : d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+// Fills the page from a release: { version, date, size, file, url, notes }. Everything goes in as text.
+function show(r) {
+	const setup = /\.exe$/i.test(r.file);
+	$("rel-name").textContent = `Reach Renaissance ${r.version}`;
+	$("rel-date").textContent = day(r.date);
+	$("get-btn").href = r.url;
+	$("get-meta").textContent = `Version ${r.version} for Windows, ${size(r.size)}`;
+	$("get-file").textContent = r.file;
+	$("steps-zip").hidden = setup;
+	$("steps-setup").hidden = !setup;
+	$("news-head").textContent = `Release notes for version ${r.version}.`;
+	if (r.notes) $("news-body").textContent = r.notes;
+}
+// Only a download from the releases repository's own file path is ever put on the button.
+function release(json) {
+	const assets = Array.isArray(json && json.assets) ? json.assets : [];
+	const asset = WANTED.map(re => assets.find(a => re.test(String(a.name)))).find(Boolean);
+	const prefix = `https://github.com/${RELEASES_REPO}/releases/download/`;
+	if (!asset || !String(asset.browser_download_url).startsWith(prefix) || !(asset.size > 0)) return null;
+	const version = String(json.tag_name || "").replace(/^v/, "");
+	if (!/^\d+(\.\d+){1,3}$/.test(version)) return null;
+	const notes = String(json.body || "").replace(/\r/g, "").replace(/^#+\s*/gm, "").replace(/\*\*|__|`/g, "")
+		.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").trim().slice(0, 6000);
+	return { version, date: json.published_at, size: asset.size, file: String(asset.name), url: asset.browser_download_url, notes };
+}
+async function latest() {
+	try {
+		const kept = JSON.parse(sessionStorage.getItem("rr.latest") || "null");
+		if (kept && Date.now() - kept.at < 600000 && kept.r) return show(kept.r);
+	} catch (e) { }
+	try {
+		const answer = await fetch(`https://api.github.com/repos/${RELEASES_REPO}/releases/latest`, { headers: { Accept: "application/vnd.github+json" } });
+		if (!answer.ok) return;
+		const r = release(await answer.json());
+		if (!r) return;
+		show(r);
+		try { sessionStorage.setItem("rr.latest", JSON.stringify({ at: Date.now(), r })); } catch (e) { }
+	} catch (e) { /* offline or blocked: the known release stays */ }
+}
+
+// The menu: hovering or arrowing moves the highlight and its description, selecting shows that page.
+let hot = 0;
+function highlight(i) {
+	hot = (i + links.length) % links.length;
+	links.forEach((a, n) => a.classList.toggle("hot", n === hot));
+	$("desc").textContent = links[hot].dataset.desc || "";
+}
+function open(name, scroll) {
+	const i = Math.max(0, links.findIndex(a => a.getAttribute("href") === `#${name}`));
+	const id = links[i].getAttribute("href").slice(1);
+	pages.forEach(p => p.classList.toggle("on", p.id === id));
+	links.forEach((a, n) => a.classList.toggle("on", n === i));
+	highlight(i);
+	if (scroll && matchMedia("(max-width: 999px)").matches) $("card").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+links.forEach((a, i) => {
+	a.addEventListener("mouseenter", () => highlight(i));
+	a.addEventListener("focus", () => highlight(i));
+	a.addEventListener("click", (e) => { e.preventDefault(); const id = a.getAttribute("href").slice(1); try { history.replaceState(null, "", `#${id}`); } catch (err) { } open(id, true); });
+});
+$("list").addEventListener("mouseleave", () => highlight(links.findIndex(a => a.classList.contains("on"))));
+document.querySelectorAll("#card a[href^='#']").forEach(a => a.addEventListener("click", (e) => { e.preventDefault(); const id = a.getAttribute("href").slice(1); try { history.replaceState(null, "", `#${id}`); } catch (err) { } open(id, true); }));
+addEventListener("hashchange", () => open(location.hash.slice(1), false));
+addEventListener("keydown", (e) => {
+	if (e.altKey || e.ctrlKey || e.metaKey) return;
+	const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.id === "news-body";
+	if (typing) return;
+	if (e.key === "ArrowDown") { e.preventDefault(); highlight(hot + 1); links[hot].focus({ preventScroll: true }); }
+	else if (e.key === "ArrowUp") { e.preventDefault(); highlight(hot - 1); links[hot].focus({ preventScroll: true }); }
+	else if (e.key === "Escape") { open("get", false); links[0].focus({ preventScroll: true }); }
+});
+if (/^https:\/\/discord\.(gg|com)\//.test(DISCORD_INVITE)) {
+	$("discord-row").hidden = false;
+	$("discord-link").href = DISCORD_INVITE;
+	$("discord-link").target = "_blank";
+}
+show(KNOWN);
+open(location.hash.slice(1) || "get", false);
+latest();
+</script>
+</body>
+</html>
