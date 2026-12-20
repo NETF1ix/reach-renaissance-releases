@@ -2,7 +2,7 @@
 
 ## ⬇️ [Download the latest version](../../releases/latest)
 
-On the release page, click the **Download** link at the top. Already playing? The game updates itself when it starts.
+On the release page, download `ReachRenaissance-Setup.exe` (a few MB) and run it. Already playing? The game updates itself when it starts.
 
 Halo: Reach multiplayer, Firefight and Campaign with the Xbox 360 menus, playable over the internet, without opening MCC.
 
@@ -16,6 +16,16 @@ A free fan project, not affiliated with Microsoft, Halo Studios, 343 Industries 
 
 ## Download and play
 
+1. From [Releases](../../releases/latest), download `ReachRenaissance-Setup.exe` and run it. Windows may say "Windows protected your PC" because the program isn't signed: **More info**, then **Run anyway**.
+2. Click **Install**. It downloads the game (about 1.6 GB) into your own programs folder (`%LOCALAPPDATA%\Programs\Reach Renaissance`, no admin rights needed; **Change folder** picks another, such as a bigger drive) and puts **Reach Renaissance** and **RR Studio** on your desktop and in the Start menu. The game starts when it's done.
+3. From then on, start it from the desktop or the Start menu. You can delete the setup file. New versions are offered when you start the game.
+
+Reach Renaissance is listed in Windows' **Settings > Apps > Installed apps** (Apps & features on Windows 10). **Modify** there puts lost desktop and Start menu shortcuts back; **Uninstall** removes the game and its shortcuts and keeps your name, armor, settings and saves.
+
+Already have it unzipped somewhere? The first time it starts after updating, it offers once to install itself in the programs folder (with the shortcuts and the Installed apps entry); your old folder is left for you to delete. Say **No** to keep playing from your own folder. Your name, armor, settings and saves are kept either way.
+
+### Or the zip (offline)
+
 1. From [Releases](../../releases/latest), download `ReachRenaissance-v<version>.zip` and `SHA256SUMS.txt`.
 2. Optional: check the download. In PowerShell, `Get-FileHash ReachRenaissance-v<version>.zip` should print the hash listed in `SHA256SUMS.txt`.
 3. Unzip the whole folder anywhere (not inside the MCC folder) and double-click `Reach Renaissance.exe` inside it. Keep the .exe in that folder: it won't start if you move it out on its own. For a desktop icon, right-click it and choose **Send to > Desktop (create shortcut)**. Windows may say "Windows protected your PC" because the program isn't signed: **More info**, then **Run anyway**.
@@ -28,7 +38,7 @@ Reach Renaissance runs through Proton, Steam's Windows compatibility layer. This
 
 1. Install MCC with Halo: Reach in Steam as usual.
 2. From [Releases](../../releases/latest), download `ReachRenaissance-v<version>.zip`. Optional: download `SHA256SUMS.txt` too and check the zip in a terminal: `cd ~/Downloads && sha256sum -c --ignore-missing SHA256SUMS.txt` should say `OK`.
-3. Extract it somewhere in your home folder, not with sudo and not inside MCC's folder. In Dolphin (the Steam Deck's file manager), right-click the zip > **Extract** > **Extract archive here**, then move the `ReachRenaissance` folder it makes into `~/Games`. That folder holds `bin`, `data`, `themes` and `Reach Renaissance.exe`.
+3. Extract it somewhere in your home folder, not with sudo and not inside MCC's folder. In Dolphin (the Steam Deck's file manager), right-click the zip > **Extract** > **Extract archive here**, then move the `ReachRenaissance` folder it makes into `~/Games`. That folder holds `Reach Renaissance.exe`, `RR Studio.exe` and the `app` folder (with `bin`, `data` and `themes` in it).
    If you get files with names like `ReachRenaissance\bin\host-probe.exe` instead of folders (the zips of 0.1.34 and earlier), delete them and extract from a terminal (Konsole on the Steam Deck). This takes the newest zip in Downloads:
    ```
    mkdir -p ~/Games && bsdtar -C ~/Games -xf "$(ls -t ~/Downloads/ReachRenaissance-v*.zip | head -1)"
@@ -47,7 +57,7 @@ Keep the folder where it is and keep the same Steam shortcut: your name, armor a
 ### If Play does nothing
 
 - **Proton isn't forced.** Check step 5. Without it, Steam tries to start the .exe as a Linux program, and nothing happens.
-- **The folder isn't whole.** `~/Games/ReachRenaissance` must hold `bin`, `data` and `themes` folders. Files named `ReachRenaissance\...` mean the zip was extracted flat: extract it again with the terminal line in step 3.
+- **The folder isn't whole.** `~/Games/ReachRenaissance` must hold the `app` folder, with `bin`, `data` and `themes` in it. Files named `ReachRenaissance\...` mean the zip was extracted flat: extract it again with the terminal line in step 3.
 - **Steam from Flathub (Flatpak)** can only see some folders. Run `flatpak override --user --filesystem=~/Games com.valvesoftware.Steam` (or put the folder somewhere your Steam can already see), restart Steam, then remove the shortcut and add it again (steps 4 and 5).
 - **No Vulkan driver** (a Linux PC; the Steam Deck has one). Proton draws the game with Vulkan. Install your distribution's Vulkan driver (Mesa for AMD and Intel, NVIDIA's own driver for NVIDIA) and check it with `vulkaninfo --summary`.
 - **Still nothing?** Set the shortcut's Launch Options to `PROTON_LOG=1 %command%`, press Play again, and send the `steam-<number>.log` it writes in your home folder with your bug report (Flatpak Steam may write it in `~/.var/app/com.valvesoftware.Steam` instead).
